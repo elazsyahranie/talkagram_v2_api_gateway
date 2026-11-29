@@ -61,6 +61,8 @@ export class MediaController {
       2) Kita buatkan Cron Job atau background worker untuk menghapus gambar-gambar yang memang tidak ada data uploader atau chat_id nya
     */
 
+    const userId = user.id;
+
     let imageIds: string[] = [];
     if (files.length) {
       const formData = new FormData();
@@ -72,7 +74,7 @@ export class MediaController {
       const result = await firstValueFrom(
         this.httpService
           .post(
-            `${MEDIA_SERVICE_HTTP_URL}/attachment-files/upload/${user.id}`,
+            `${MEDIA_SERVICE_HTTP_URL}/attachment-files/upload/${userId}`,
             formData,
             {
               headers: formData.getHeaders(),
@@ -93,7 +95,7 @@ export class MediaController {
       );
 
       this.logger.log(
-        `User ${user.id} uploaded ${files.length} files for attachment!`,
+        `User ${userId} uploaded ${files.length} files for attachment!`,
         'MediaService',
       );
 

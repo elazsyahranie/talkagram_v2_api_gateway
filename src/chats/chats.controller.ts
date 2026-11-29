@@ -41,6 +41,11 @@ import { UpdateGroupDto } from './dto/update-group.dto';
 import { AddGroupParticipants } from './dto/add-group-participants.dto';
 import { UpdateGroupParticipants } from './dto/update-group-participants.dto';
 import { SelfUpdateGroupParticipants } from './dto/self-update-group-participant.dto';
+import {
+  AssociatedFilesResult,
+  ChatsData,
+  GetRoomByIdResult,
+} from './dto/get-room-by-id-result.dto';
 
 @Controller('chats')
 export class ChatsController {
@@ -168,7 +173,7 @@ export class ChatsController {
   ) {
     const senderId = user.id;
 
-    const result = await firstValueFrom(
+    const result: GetRoomByIdResult = await firstValueFrom(
       this.chatsClient
         .send(
           { cmd: 'chatsGetRoomById' },
@@ -192,8 +197,53 @@ export class ChatsController {
         ),
     );
 
-    // return request;
-    return result;
+    /* 
+      Use the `result.data.length` to make sure that
+      the room has any chats. Otherwise, we'll send an
+      empty array since the app allows any room to have 
+      no chats 
+    */
+    if (result.data.length) {
+      let associatedFiles: AssociatedFilesResult[] = [];
+      const getFiles: AssociatedFilesResult[] = await firstValueFrom(
+        this.mediaClient
+          .send({ cmd: 'getAssociatedFiles' }, result.chatIdsWithImages)
+          .pipe(
+            timeout(5000),
+            catchError((error) => {
+              throw new HttpException(
+                error.message || CHATS_SERVICE_UNAVAILABLE_OR_CRASHED,
+                error.code || HttpStatus.SERVICE_UNAVAILABLE,
+              );
+            }),
+          ),
+      );
+      if (getFiles.length) {
+        associatedFiles = getFiles;
+      }
+
+      const finalResult = result.data.map((obj) => {
+        const findAssociatedFiles = associatedFiles.filter(
+          (associatedFiles: AssociatedFilesResult) =>
+            associatedFiles.chat_id === obj.id,
+        );
+
+        let findAssociatedFilesModified: string[] = [];
+        if (findAssociatedFiles.length) {
+          findAssociatedFiles.map((obj: AssociatedFilesResult) => {
+            const path = `${process.env.MEDIA_SERVICE_HTTP_URL}/${obj.path}`;
+
+            findAssociatedFilesModified.push(path);
+          });
+        }
+
+        return { ...obj, associated_files: findAssociatedFilesModified };
+      });
+
+      this.logger.log(`Room ID ${roomId}`, 'ChatsService');
+
+      return { ...result, data: finalResult };
+    }
   }
 
   @Patch('/groups/self/participants/:id')
