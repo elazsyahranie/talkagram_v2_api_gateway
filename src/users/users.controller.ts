@@ -57,6 +57,7 @@ import {
   UserData,
   UserImagesResult,
 } from './dto/get-users-result.dto';
+import { LoginUserResponse } from './dto/login-user-response.dto';
 dotenv.config();
 // import http from 'http';
 
@@ -84,7 +85,7 @@ export class UsersController {
       security
     */
     // try {
-    const result = await firstValueFrom(
+    const result: LoginUserResponse = await firstValueFrom(
       this.userClient.send({ cmd: 'usersLogin' }, request).pipe(
         timeout(5000),
         catchError((error) => {
