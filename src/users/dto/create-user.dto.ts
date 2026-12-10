@@ -26,11 +26,11 @@ export class CreateUserDto {
   @IsNotEmpty()
   password: string;
 
-  @IsEnum(['Admin', 'Intern'], {
+  @IsEnum(['Admin', 'User'], {
     message: 'Invalid input!',
   })
   @IsNotEmpty()
-  role: 'Admin' | 'Intern';
+  role: 'Admin' | 'User';
 
   @IsString()
   about: string;
