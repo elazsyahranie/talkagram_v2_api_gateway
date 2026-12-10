@@ -58,6 +58,7 @@ import {
   UserImagesResult,
 } from './dto/get-users-result.dto';
 import { LoginUserResponse } from './dto/login-user-response.dto';
+import { CreateUserResponse } from './dto/create-user-response.dto';
 dotenv.config();
 // import http from 'http';
 
@@ -136,7 +137,7 @@ export class UsersController {
       header?: Express.Multer.File[];
     },
   ) {
-    const result = await firstValueFrom(
+    const result: CreateUserResponse = await firstValueFrom(
       this.userClient.send({ cmd: 'usersRegister' }, userData).pipe(
         timeout(5000),
         catchError((error) => {
@@ -197,7 +198,7 @@ export class UsersController {
       );
     }
 
-    return { name: result.name, email: result.email };
+    return { name: result.name, email: result.email, token: result.token };
   }
 
   @Get('/profile')
