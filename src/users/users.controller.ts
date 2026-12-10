@@ -152,7 +152,7 @@ export class UsersController {
       ),
     );
 
-    if (Object.keys(files).length) {
+    if (files && Object.keys(files).length) {
       const formData = new FormData();
 
       if (files.profile)
@@ -197,6 +197,13 @@ export class UsersController {
           ),
       );
     }
+
+    console.log('--Create Users--');
+    console.dir({
+      name: result.name,
+      email: result.email,
+      token: result.token,
+    });
 
     return { name: result.name, email: result.email, token: result.token };
   }
