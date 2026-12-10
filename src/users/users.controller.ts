@@ -198,13 +198,6 @@ export class UsersController {
       );
     }
 
-    console.log('--Create Users--');
-    console.dir({
-      name: result.name,
-      email: result.email,
-      token: result.token,
-    });
-
     return { name: result.name, email: result.email, token: result.token };
   }
 
