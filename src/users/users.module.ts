@@ -36,6 +36,16 @@ import { HttpModule } from '@nestjs/axios';
           host: process.env.MEDIA_SERVICE_HOST || 'localhost',
           port: process.env.MEDIA_SERVICE_PORT
             ? parseInt(process.env.MEDIA_SERVICE_PORT, 10)
+            : 3003,
+        },
+      },
+      {
+        name: 'CHATS_SERVICE',
+        transport: Transport.TCP,
+        options: {
+          host: process.env.CHATS_SERVICE_HOST || 'localhost',
+          port: process.env.CHATS_SERVICE_PORT
+            ? parseInt(process.env.CHATS_SERVICE_PORT, 10)
             : 3002,
         },
       },

@@ -40,6 +40,7 @@ import { IsSuperAdminGuard } from 'src/auth/issuperadmin.guard';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom, timeout, catchError, throwError, take } from 'rxjs';
 import {
+  CHATS_SERVICE_UNAVAILABLE_OR_CRASHED,
   MEDIA_SERVICE_HTTP_URL,
   MEDIA_SERVICE_UNAVAILABE_OR_CRASHED,
   USERS_SERVICE_UNAVAILABE_OR_CRASHED,
@@ -59,6 +60,8 @@ import {
 } from './dto/get-users-result.dto';
 import { LoginUserResponse } from './dto/login-user-response.dto';
 import { CreateUserResponse } from './dto/create-user-response.dto';
+import { UpdateUserResponse } from './dto/update-user-response.dto';
+import { UpdateUserReplicaDto } from './dto/update-user-replica.dto';
 dotenv.config();
 // import http from 'http';
 
@@ -71,6 +74,7 @@ export class UsersController {
     // private readonly usersService: UsersService,
     @Inject('USERS_SERVICE') private readonly userClient: ClientProxy,
     @Inject('MEDIA_SERVICE') private readonly mediaClient: ClientProxy,
+    @Inject('CHATS_SERVICE') private readonly chatsClient: ClientProxy,
   ) {}
   // private readonly logger = new MyLoggerService(UsersController.name);
 
@@ -137,7 +141,7 @@ export class UsersController {
       header?: Express.Multer.File[];
     },
   ) {
-    const result: CreateUserResponse = await firstValueFrom(
+    const createUser: CreateUserResponse = await firstValueFrom(
       this.userClient.send({ cmd: 'usersRegister' }, userData).pipe(
         timeout(5000),
         catchError((error) => {
@@ -150,6 +154,33 @@ export class UsersController {
           );
         }),
       ),
+    );
+
+    /* Create user replica right away after successful registration */
+    await firstValueFrom(
+      this.chatsClient
+        .send(
+          { cmd: 'userReplicasCreate' },
+          {
+            id: createUser.user_id,
+            name: createUser.name,
+            username: userData.username,
+            email: userData.email,
+            phone: userData.phone,
+          },
+        )
+        .pipe(
+          timeout(5000),
+          catchError((error) => {
+            return throwError(
+              () =>
+                new HttpException(
+                  error.message || CHATS_SERVICE_UNAVAILABLE_OR_CRASHED,
+                  error.code || HttpStatus.SERVICE_UNAVAILABLE,
+                ),
+            );
+          }),
+        ),
     );
 
     if (files && Object.keys(files).length) {
@@ -177,7 +208,7 @@ export class UsersController {
       await firstValueFrom(
         this.httpService
           .post(
-            `${MEDIA_SERVICE_HTTP_URL}/user-images/${result.user_id}`,
+            `${MEDIA_SERVICE_HTTP_URL}/user-images/${createUser.user_id}`,
             formData,
             {
               headers: formData.getHeaders(),
@@ -198,7 +229,11 @@ export class UsersController {
       );
     }
 
-    return { name: result.name, email: result.email, token: result.token };
+    return {
+      name: createUser.name,
+      email: createUser.email,
+      token: createUser.token,
+    };
   }
 
   @Get('/profile')
@@ -425,7 +460,7 @@ export class UsersController {
   )
   async update(
     @Body(new ValidationPipe({ whitelist: true }))
-    updatedUser: UpdateUserDto,
+    updatedUserData: UpdateUserDto,
     @UploadedFiles()
     files: {
       profile?: Express.Multer.File[];
@@ -437,10 +472,15 @@ export class UsersController {
     },
   ) {
     const user_id = user.id;
-    if (updatedUser) {
-      await firstValueFrom(
+    
+    if (updatedUserData) {
+      console.dir(updatedUserData, { depth: null });
+      const updateUser: UpdateUserResponse = await firstValueFrom(
         this.userClient
-          .send({ cmd: 'usersUpdate' }, { id: user_id, updatedUser })
+          .send(
+            { cmd: 'usersUpdate' },
+            { id: user_id, updatedUser: updatedUserData },
+          )
           .pipe(
             timeout(5000),
             // take(1),
@@ -453,8 +493,54 @@ export class UsersController {
             }),
           ),
       );
+
+      console.dir(updateUser, { depth: null });
+
+      /* Update user replica right away after successful update */
+      const updatedUserReplicaData: UpdateUserReplicaDto = {};
+      if (updateUser.data.name)
+        updatedUserReplicaData.name = updateUser.data.name;
+      if (updatedUserData.username)
+        updatedUserReplicaData.username = updatedUserData.username;
+      if (updatedUserData.email)
+        updatedUserReplicaData.email = updatedUserData.email;
+      if (updatedUserData.phone)
+        updatedUserReplicaData.phone = updatedUserData.phone;
+      // updateUserReplicaData.name = updateUser.data.name;
+
+      await firstValueFrom(
+        this.chatsClient
+          .send(
+            { cmd: 'userReplicasUpdate' },
+            {
+              id: user_id,
+              data: updatedUserReplicaData,
+              // data: {
+              //   name: updateUser.data.name ? updateUser.data.name : '',
+              //   username: updatedUserData.username
+              //     ? updatedUserData.username
+              //     : '',
+              //   email: updatedUserData.email ? updatedUserData.email : '',
+              //   phone: updatedUserData.phone ? updatedUserData.phone : '',
+              // },
+            },
+          )
+          .pipe(
+            timeout(5000),
+            catchError((error) => {
+              return throwError(
+                () =>
+                  new HttpException(
+                    error.message || CHATS_SERVICE_UNAVAILABLE_OR_CRASHED,
+                    error.code || HttpStatus.SERVICE_UNAVAILABLE,
+                  ),
+              );
+            }),
+          ),
+      );
     }
-    if (Object.keys(files).length) {
+
+    if (files && Object.keys(files).length) {
       const formData = new FormData();
 
       if (files.profile)
