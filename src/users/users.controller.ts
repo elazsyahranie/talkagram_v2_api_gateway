@@ -472,9 +472,8 @@ export class UsersController {
     },
   ) {
     const user_id = user.id;
-    
+
     if (updatedUserData) {
-      console.dir(updatedUserData, { depth: null });
       const updateUser: UpdateUserResponse = await firstValueFrom(
         this.userClient
           .send(
@@ -493,8 +492,6 @@ export class UsersController {
             }),
           ),
       );
-
-      console.dir(updateUser, { depth: null });
 
       /* Update user replica right away after successful update */
       const updatedUserReplicaData: UpdateUserReplicaDto = {};
@@ -515,14 +512,6 @@ export class UsersController {
             {
               id: user_id,
               data: updatedUserReplicaData,
-              // data: {
-              //   name: updateUser.data.name ? updateUser.data.name : '',
-              //   username: updatedUserData.username
-              //     ? updatedUserData.username
-              //     : '',
-              //   email: updatedUserData.email ? updatedUserData.email : '',
-              //   phone: updatedUserData.phone ? updatedUserData.phone : '',
-              // },
             },
           )
           .pipe(
