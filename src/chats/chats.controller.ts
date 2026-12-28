@@ -137,11 +137,15 @@ export class ChatsController {
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('order', new DefaultValuePipe('latest')) order: string,
+    @Query('keywords') keywords?: string,
   ) {
     const { id } = user;
     const result: GetRoomsResult = await firstValueFrom(
       this.chatsClient
-        .send({ cmd: 'chatsGetRoomsByUser' }, { user: id, order, page, limit })
+        .send(
+          { cmd: 'chatsGetRoomsByUser' },
+          { user: id, keywords, order, page, limit },
+        )
         .pipe(
           timeout(5000),
           catchError((error) => {
